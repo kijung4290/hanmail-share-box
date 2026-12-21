@@ -29,7 +29,15 @@
   - 환경설정 → **접수·발송** 탭에서 팀 목록, 결재선, 문서번호 접두어/연도/다음 번호를 설정할 수 있습니다(기본값은 빈칸).
 - **철저한 로컬/외부 분리**: Tailscale Funnel을 켜도 **관리 화면(`/`, `/api/admin/*`)은 리버스 프록시 헤더가 있는 모든 외부 요청을 차단**하고, 오직 `/s/<토큰>` 공유 링크만 열립니다.
 
-## GitHub에서 설치 및 업데이트
+## Windows 데스크톱 앱 설치 (Electron, 권장)
+
+Node.js를 따로 설치할 필요 없이 [최신 GitHub Releases](https://github.com/kijung4290/hanmail-share-box/releases/latest)에서 **`IljallabPostOffice-Setup-버전.exe`**를 내려받아 실행하면 됩니다.
+
+- **시스템 트레이 상주**: 창(`X`)을 닫아도 시계 옆 트레이에서 서버와 Tailscale 연결이 계속 유지됩니다. (트레이 우클릭 → `윈도우 시작 시 자동 실행` / `전자결재 포털 링크 복사` / `완전 종료`)
+- **자동 업데이트**: 앱 시작 후와 실행 중 4시간마다 GitHub 릴리스를 확인해 새 버전이 있으면 내려받아 종료 시 자동 설치합니다.
+- **데이터 위치**: `%APPDATA%\IljallabGongmunPostOffice\data` (업데이트·재설치해도 유지)
+
+## GitHub에서 설치 및 업데이트 (Node.js 스크립트 방식)
 
 저장소: `https://github.com/kijung4290/hanmail-share-box`
 

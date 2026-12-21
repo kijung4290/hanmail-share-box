@@ -473,11 +473,39 @@ test('서버 통합 테스트: 로컬/외부 차단, 파일 업로드, 공유 �
     assert.match(finalDec.receipt.director, /가상관장 ✓/);
     assert.match(finalDec.receipt.line1, /가상부장 ✓/);
 
-    // 12) 공유 링크 폐기 후 410 반환
+    // 12) 공유 링크 폐기(410) → 외부 재열람 요청 → 관리자 링크 살리기(복구 후 200)
     const revokeRes = await fetch(`${base}/api/admin/shares/${share.token}/revoke`, { method: 'POST' });
     assert.equal(revokeRes.status, 200);
-    const afterRevoke = await fetch(`${base}/api/s/${share.token}`, { headers: { Cookie: cookiePair } });
-    assert.equal(afterRevoke.status, 410);
+    const afterRevokeRes = await fetch(`${base}/api/s/${share.token}`, { headers: { Cookie: cookiePair } });
+    assert.equal(afterRevokeRes.status, 410);
+    const afterRevokeJson = await afterRevokeRes.json();
+    assert.equal(afterRevokeJson.canRequestRenew, true);
+
+    const renewReqRes = await fetch(`${base}/api/s/${share.token}/request-renew`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Tailscale-Funnel-Request': '?1' },
+      body: JSON.stringify({ name: '외부담당자', reason: '추가 확인 요청' }),
+    });
+    assert.equal(renewReqRes.status, 200);
+
+    const bootAfterRenew = await (await fetch(`${base}/api/admin/bootstrap`)).json();
+    const pendingShare = bootAfterRenew.shares.find(s => s.token === share.token);
+    assert.equal(pendingShare.pendingRenew, true);
+    assert.equal(pendingShare.renewRequests[0].name, '외부담당자');
+
+    const reviveRes = await fetch(`${base}/api/admin/shares/${share.token}/revive`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ expiresHours: 72 }),
+    });
+    assert.equal(reviveRes.status, 200);
+    const revivedShare = (await reviveRes.json()).share;
+    assert.equal(revivedShare.active, true);
+    assert.equal(revivedShare.pendingRenew, false);
+
+    // 같은 링크가 다시 살아나 정상 열람됨!
+    const afterRevive = await fetch(`${base}/api/s/${share.token}`, { headers: { Cookie: cookiePair } });
+    assert.equal(afterRevive.status, 200);
   } finally {
     child.kill();
     await new Promise(r => child.on('exit', r));

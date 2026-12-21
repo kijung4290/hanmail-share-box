@@ -1,8 +1,9 @@
 {
   "name": "hanmail-share-box",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
+  "main": "electron/main.cjs",
   "description": "일잘랩 공문우체국 — 다음 한메일 수집·첨부파일 분류·스마트오피스 기반 로컬 변환·Tailscale 링크 공유·전자결재",
   "author": "kijung4290",
   "repository": {
@@ -12,14 +13,82 @@
   "homepage": "https://github.com/kijung4290/hanmail-share-box#readme",
   "scripts": {
     "start": "node server.mjs",
+    "electron:start": "electron .",
     "test": "node --test test/*.test.mjs",
+    "icon": "node build/make-icon.mjs",
     "package:release": "node build/package-release.mjs",
+    "build:win": "node build/make-icon.mjs && electron-builder --win nsis --x64 --publish never",
     "update:check": "node lib/updater.mjs --check",
     "update:apply": "node lib/updater.mjs --apply"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "imapflow": "^1.0.171",
     "kordoc": "^4.25.40",
     "mailparser": "^3.7.2"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "kr.iljallab.GongmunPostOffice",
+    "productName": "일잘랩 공문우체국",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "lib/**/*",
+      "public/**/*",
+      "server.mjs",
+      "build/icon.png",
+      "build/icon.ico",
+      "package.json",
+      "!data/**/*",
+      "!tmp/**/*",
+      "!release/**/*",
+      "!test/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "build/icon.ico",
+        "to": "icon.ico"
+      },
+      {
+        "from": "build/icon.png",
+        "to": "icon.png"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "executableName": "IljallabPostOffice",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "IljallabPostOffice-Setup-${version}.${ext}",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "shortcutName": "일잘랩 공문우체국",
+      "uninstallDisplayName": "일잘랩 공문우체국"
+    },
+    "publish": {
+      "provider": "generic",
+      "url": "https://github.com/kijung4290/hanmail-share-box/releases/latest/download/",
+      "publishAutoUpdate": true
+    }
   }
 }

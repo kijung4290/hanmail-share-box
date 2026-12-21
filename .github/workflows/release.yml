@@ -34,14 +34,21 @@ jobs:
       - run: npm ci --no-fund
       - run: npm test
       - run: npm run package:release
+      - run: npm run build:win
       - name: GitHub Releases 게시
         shell: pwsh
         run: |
           $tag = $env:GITHUB_REF_NAME
           $version = $tag.Substring(1)
-          $zip = "release/hanmail-share-box-v$version.zip"
-          $meta = "release/version.json"
-          foreach ($file in @($zip, $meta)) {
+          $setup = "release/IljallabPostOffice-Setup-$version.exe"
+          $assets = @(
+            $setup,
+            "$setup.blockmap",
+            "release/latest.yml",
+            "release/hanmail-share-box-v$version.zip",
+            "release/version.json"
+          )
+          foreach ($file in $assets) {
             if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
               throw "릴리스 파일을 찾을 수 없습니다: $file"
             }
@@ -52,7 +59,7 @@ jobs:
             gh release create $tag --draft --verify-tag --title "일잘랩 공문우체국 $tag" --generate-notes
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-          gh release upload $tag $zip $meta --clobber
+          gh release upload $tag @assets --clobber
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           gh release edit $tag --draft=false --latest
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

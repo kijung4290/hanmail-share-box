@@ -16,6 +16,7 @@ const state = {
   editingDispatchId: null,
   ledgerTab: 'receipt',
   localPort: 8799,
+  selectedTeam: 'all', // 'all' | 'unassigned' | teamId
   selectedCategory: 'all',
   search: '',
   selectedMailId: null,
@@ -95,6 +96,14 @@ function activeSharesForMail(mailId) {
 function filteredMails() {
   const q = state.search.trim().toLowerCase();
   return state.mails.filter(m => {
+    if (state.selectedTeam === 'unassigned') {
+      if (m.receipt?.teamId || m.receipt?.teamName) return false;
+    } else if (state.selectedTeam !== 'all') {
+      const team = (state.config?.receipt?.teams || []).find(t => t.id === state.selectedTeam);
+      const matchId = m.receipt?.teamId && m.receipt.teamId === state.selectedTeam;
+      const matchName = team?.name && m.receipt?.teamName === team.name;
+      if (!matchId && !matchName) return false;
+    }
     if (state.selectedCategory !== 'all' && m.category?.id !== state.selectedCategory) return false;
     if (!q) return true;
     const hay = `${m.subject} ${m.fromName} ${m.fromEmail} ${m.snippet} ${m.attachments.map(a => a.filename).join(' ')}`.toLowerCase();
@@ -148,11 +157,18 @@ function nowDateTimeLocal() {
 }
 
 function renderAll() {
+  renderTeamsNav();
   renderCategories();
   renderTailscaleBadge();
   renderMailList();
   renderViewer();
   $('#shareCount').textContent = state.shares.filter(s => s.active).length;
+  const renewCount = state.shares.filter(s => s.pendingRenew && !s.active).length;
+  const rb = $('#renewBadge');
+  if (rb) {
+    rb.textContent = renewCount;
+    rb.style.display = renewCount > 0 ? 'inline-flex' : 'none';
+  }
   const rcEl = $('#receiptCount');
   if (rcEl) rcEl.textContent = state.receiptCount ?? state.mails.filter(m => m.receipt).length;
   const dpEl = $('#dispatchCount');
@@ -161,6 +177,45 @@ function renderAll() {
   if (dlEl) dlEl.textContent = (state.deskLinks || []).filter(l => l.active).length;
   const uEl = $('#userCount');
   if (uEl) uEl.textContent = state.usersCount ?? 0;
+}
+
+function renderTeamsNav() {
+  const nav = $('#teamNav');
+  if (!nav) return;
+  const teams = state.config?.receipt?.teams || [];
+  const counts = new Map();
+  let unassigned = 0;
+  for (const m of state.mails) {
+    const tid = m.receipt?.teamId || '';
+    const tname = m.receipt?.teamName || '';
+    if (!tid && !tname) { unassigned++; continue; }
+    const matched = teams.find(t => (tid && t.id === tid) || (tname && t.name === tname));
+    if (matched) counts.set(matched.id, (counts.get(matched.id) || 0) + 1);
+    else unassigned++;
+  }
+  const palette = ['#2266cc', '#13865a', '#a66300', '#7c3aed', '#c63b47', '#0e7490'];
+  const items = [
+    `<button class="nav-item ${state.selectedTeam === 'all' ? 'active' : ''}" data-team="all" type="button">
+      <span class="nav-left"><span class="dot" style="background:var(--accent)"></span><span>전체 메일</span></span>
+      <span class="count-pill">${state.mails.length}</span>
+    </button>`,
+    ...teams.map((t, i) => `<button class="nav-item ${state.selectedTeam === t.id ? 'active' : ''}" data-team="${esc(t.id)}" type="button">
+      <span class="nav-left"><span class="dot" style="background:${palette[i % palette.length]}"></span><span>${esc(t.name)}</span></span>
+      <span class="count-pill">${counts.get(t.id) || 0}</span>
+    </button>`),
+    `<button class="nav-item ${state.selectedTeam === 'unassigned' ? 'active' : ''}" data-team="unassigned" type="button">
+      <span class="nav-left"><span class="dot" style="background:var(--faint)"></span><span>미배정</span></span>
+      <span class="count-pill">${unassigned}</span>
+    </button>`,
+  ];
+  nav.innerHTML = items.join('');
+  nav.querySelectorAll('.nav-item').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.selectedTeam = btn.dataset.team;
+      renderTeamsNav();
+      renderMailList();
+    });
+  });
 }
 
 function renderCategories() {
@@ -172,8 +227,8 @@ function renderCategories() {
     counts.set(cid, (counts.get(cid) || 0) + 1);
   }
   const items = [
-    `<button class="nav-item ${state.selectedCategory === 'all' ? 'active' : ''}" data-cat="all">
-      <span class="nav-left"><span class="dot" style="background:var(--accent)"></span><span>전체 메일</span></span>
+    `<button class="nav-item ${state.selectedCategory === 'all' ? 'active' : ''}" data-cat="all" type="button">
+      <span class="nav-left"><span class="dot" style="background:var(--border-strong)"></span><span>전체 유형</span></span>
       <span class="count-pill">${state.mails.length}</span>
     </button>`,
     ...rules.map(r => `<button class="nav-item ${state.selectedCategory === r.id ? 'active' : ''}" data-cat="${esc(r.id)}">
@@ -219,9 +274,15 @@ function renderTailscaleBadge() {
 
 function renderMailList() {
   const list = filteredMails();
-  const label = state.selectedCategory === 'all'
-    ? '전체 메일'
+  const teamName = state.selectedTeam === 'all'
+    ? ''
+    : state.selectedTeam === 'unassigned'
+      ? '미배정'
+      : (state.config?.receipt?.teams?.find(t => t.id === state.selectedTeam)?.name || '');
+  const catName = state.selectedCategory === 'all'
+    ? ''
     : (state.config?.rules?.find(r => r.id === state.selectedCategory)?.name || '분류');
+  const label = [teamName, catName].filter(Boolean).join(' · ') || '전체 메일';
   $('#listTitle').textContent = label;
   $('#listCount').textContent = `${list.length}건`;
 
@@ -514,13 +575,33 @@ function renderSharesModal() {
   }
   box.innerHTML = state.shares.map(s => {
     const statusLabel = s.revoked ? '폐기됨' : s.expired ? '만료됨' : '활성';
-    const statusCls = s.active ? 'ts-funnel' : 'ts-off';
+    const statusCls = s.active ? 'ts-funnel' : s.pendingRenew ? 'ts-conflict' : 'ts-off';
     const primaryUrl = s.externalUrl || s.localUrl;
+    const latestReq = (s.renewRequests || [])[0];
+    const renewBox = s.pendingRenew && latestReq
+      ? `<div class="renew-alert-box">
+          <strong>재열람 요청 도착:</strong> ${esc(latestReq.name)} (${formatDate(latestReq.at)})
+          ${latestReq.reason ? `<br>사유: ${esc(latestReq.reason)}` : ''}
+        </div>`
+      : '';
+    const reviveControls = !s.active
+      ? `<div class="revive-row">
+          <select class="revive-hours" data-tk="${esc(s.token)}">
+            <option value="24">24시간 연장</option>
+            <option value="72" selected>3일 연장</option>
+            <option value="168">7일 연장</option>
+            <option value="720">30일 연장</option>
+            <option value="0">만료 없음</option>
+          </select>
+          <button class="btn btn-sm btn-primary" data-revive="${esc(s.token)}" type="button">링크 살리기</button>
+        </div>`
+      : '';
     return `<div class="share-item">
       <div class="share-item-head">
         <div class="share-item-title">${esc(s.title)}</div>
-        <span class="ts-badge ${statusCls}">${statusLabel}</span>
+        <span class="ts-badge ${statusCls}">${s.pendingRenew && !s.active ? '재요청 대기' : statusLabel}</span>
       </div>
+      ${renewBox}
       <div class="share-meta">
         <span>생성: ${formatDate(s.createdAt)}</span>
         <span>만료: ${s.expiresAt ? formatDate(s.expiresAt) : '없음'}</span>
@@ -535,10 +616,20 @@ function renderSharesModal() {
         ${s.active ? `<button class="btn btn-sm btn-danger" data-revoke="${esc(s.token)}">폐기</button>` : ''}
         <button class="btn btn-sm btn-ghost" data-delshare="${esc(s.token)}">삭제</button>
       </div>
+      ${reviveControls}
     </div>`;
   }).join('');
 
   box.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => copyText(b.dataset.copy)));
+  box.querySelectorAll('[data-revive]').forEach(b => b.addEventListener('click', async () => {
+    const tk = b.dataset.revive;
+    const sel = box.querySelector(`.revive-hours[data-tk="${tk}"]`);
+    const expiresHours = Number(sel?.value ?? 72);
+    await api(`/api/admin/shares/${tk}/revive`, { method: 'POST', body: { expiresHours } });
+    await refreshBootstrap();
+    renderSharesModal();
+    toast('같은 링크를 다시 살렸습니다!');
+  }));
   box.querySelectorAll('[data-revoke]').forEach(b => b.addEventListener('click', async () => {
     await api(`/api/admin/shares/${b.dataset.revoke}/revoke`, { method: 'POST' });
     await refreshBootstrap();
@@ -612,8 +703,10 @@ function openReceiptModal() {
   $('#rcModalTitle').textContent = existing ? `공문 접수 수정 (#${existing.number})` : '공문 접수 등록';
   const teamSel = $('#rcTeam');
   teamSel.innerHTML = `<option value="">처리과 선택…</option>` + teams.map(t =>
-    `<option value="${esc(t.id)}">${esc(t.name)} (${esc(t.leader)})</option>`
+    `<option value="${esc(t.id)}">${esc(t.name)}${t.leader ? ` (${esc(t.leader)})` : ''}</option>`
   ).join('');
+  const hintEl = $('#rcTeamHint');
+  if (hintEl) hintEl.style.display = teams.length ? 'none' : 'block';
 
   $('#rcNumber').value = existing?.number ?? String(state.nextReceiptNumber || cfg.nextNumber || 1);
   $('#rcDateTime').value = existing?.receivedAt || nowDateTimeLocal();
@@ -975,15 +1068,16 @@ function renderReceiptSettingsEditor() {
 function drawTeamsEditor() {
   const box = $('#rcTeamsEditor');
   if (!editingTeams.length) {
-    box.innerHTML = `<div style="font-size:12.5px;color:var(--faint);padding:8px 2px;">등록된 팀이 없습니다. 아래 <b>+ 팀 추가</b> 버튼을 눌러 처리과와 담당자를 직접 입력하세요.</div>`;
+    box.innerHTML = `<div style="font-size:12.5px;color:var(--faint);padding:12px;border-radius:11px;background:var(--sunken);text-align:center;">등록된 처리과가 없습니다. 오른쪽 위 <b>+ 팀 추가</b> 버튼으로 등록해 주세요.</div>`;
     return;
   }
-  box.innerHTML = editingTeams.map((t, i) => `
+  box.innerHTML = `<div class="team-grid-head"><span>처리과 (팀명)</span><span>도장 약칭</span><span>담당자 (자동입력)</span><span></span></div>` +
+    editingTeams.map((t, i) => `
     <div class="team-row" data-idx="${i}">
-      <input type="text" class="t-name" value="${esc(t.name)}" placeholder="팀명 (예: 1팀)">
-      <input type="text" class="t-short" value="${esc(t.shortName || '')}" placeholder="약칭 (예: 1팀)">
-      <input type="text" class="t-leader" value="${esc(t.leader || '')}" placeholder="팀장(담당자)">
-      <button class="btn btn-sm btn-danger t-del">삭제</button>
+      <input type="text" class="t-name" value="${esc(t.name)}" placeholder="예: 1팀">
+      <input type="text" class="t-short" value="${esc(t.shortName || '')}" placeholder="예: 1팀">
+      <input type="text" class="t-leader" value="${esc(t.leader || '')}" placeholder="담당자 이름">
+      <button class="btn btn-sm btn-danger t-del" type="button">삭제</button>
     </div>
   `).join('');
 
@@ -1487,14 +1581,41 @@ function drawApprovalSteps() {
   $('#dpSearch').addEventListener('input', refreshDispatches);
   $('#btnNewDispatch').addEventListener('click', () => openDispatchModal(null));
   $('#btnSaveDispatch').addEventListener('click', saveDispatch);
-  $('#dpTeam').addEventListener('change', e => {
-    const team = (state.config?.receipt?.teams || []).find(t => t.id === e.target.value);
-    if (team) $('#dpManager').value = team.leader || '';
-  });
   $('#rcTeam').addEventListener('change', e => {
     const team = (state.config?.receipt?.teams || []).find(t => t.id === e.target.value);
-    if (team) $('#rcManager').value = team.leader || '';
+    const mgr = $('#rcManager');
+    mgr.value = team ? (team.leader || '') : '';
+    if (team?.leader) {
+      mgr.classList.add('autofill-flash');
+      setTimeout(() => mgr.classList.remove('autofill-flash'), 650);
+    }
     updateReceiptPreview();
+  });
+  $('#dpTeam').addEventListener('change', e => {
+    const team = (state.config?.receipt?.teams || []).find(t => t.id === e.target.value);
+    const mgr = $('#dpManager');
+    mgr.value = team ? (team.leader || '') : '';
+    if (team?.leader) {
+      mgr.classList.add('autofill-flash');
+      setTimeout(() => mgr.classList.remove('autofill-flash'), 650);
+    }
+  });
+  $('#btnRcGoTeamCfg')?.addEventListener('click', () => {
+    closeModal('receiptModal');
+    populateSettings();
+    switchSettingsTab('receipt');
+    openModal('settingsModal');
+  });
+  $('#btnDpGoTeamCfg')?.addEventListener('click', () => {
+    closeModal('dispatchModal');
+    populateSettings();
+    switchSettingsTab('receipt');
+    openModal('settingsModal');
+  });
+  $('#btnSidebarTeamCfg')?.addEventListener('click', () => {
+    populateSettings();
+    switchSettingsTab('receipt');
+    openModal('settingsModal');
   });
   ['#rcNumber', '#rcDateTime', '#rcManager', '#rcDirector', '#rcInstruction', '#rcLine1', '#rcLine2', '#rcLine3', '#rcReceiver'].forEach(sel => {
     $(sel).addEventListener('input', updateReceiptPreview);
@@ -1523,7 +1644,10 @@ function drawApprovalSteps() {
             line2: $('#cfgRcLine2').value.trim(),
             line3: $('#cfgRcLine3').value.trim(),
             defaultReceiver: $('#cfgRcReceiver').value.trim(),
-            teams: editingTeams,
+            teams: editingTeams.map(t => ({
+              ...t,
+              shortName: (t.shortName || '').trim() || String(t.name || '').trim().replace(/팀$/, ''),
+            })),
           },
           dispatch: {
             prefix: $('#cfgDpPrefix').value.trim() || '원주사',

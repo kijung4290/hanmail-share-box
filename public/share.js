@@ -40,7 +40,10 @@ async function loadShare() {
       return showView('pinView');
     }
     if (!res.ok) {
+      $('#errorTitle').textContent = data.canRequestRenew ? '만료되었거나 닫힌 링크입니다' : '링크를 열 수 없습니다';
       $('#errorMsg').textContent = data.error || '링크를 열 수 없습니다.';
+      const rf = $('#renewForm');
+      if (rf) rf.style.display = data.canRequestRenew ? 'flex' : 'none';
       return showView('errorView');
     }
     shareData = data;
@@ -216,5 +219,30 @@ $('#pinForm').addEventListener('submit', async e => {
     errEl.textContent = '연결 중 오류가 발생했습니다.';
   }
 });
+
+const renewForm = $('#renewForm');
+if (renewForm) {
+  renewForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = $('#btnRequestRenew');
+    const out = $('#renewResult');
+    btn.disabled = true;
+    out.textContent = '';
+    try {
+      const res = await fetch(`/api/s/${encodeURIComponent(token)}/request-renew`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: $('#renewName').value.trim(), reason: $('#renewReason').value.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || '요청 실패');
+      out.textContent = data.message || '요청을 보냈습니다. 승인 후 새로고침해 주세요.';
+      btn.textContent = '요청 완료';
+    } catch (err) {
+      out.textContent = err.message;
+      btn.disabled = false;
+    }
+  });
+}
 
 loadShare();

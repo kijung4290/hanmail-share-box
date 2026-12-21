@@ -27,7 +27,8 @@ const MAX_UPLOAD_BYTES = 60 * 1024 * 1024;
 
 const store = createStore(DATA_DIR);
 const approval = createApprovalManager(DATA_DIR);
-const pinFailures = new Map(); // key: `${token}|${ip}` -> { count, until }
+const pinFailures = new Map();
+const renewRateLimit = new Map(); // key: `${token}|${ip}` -> { count, until }
 let syncTimer = null;
 let syncRunning = false;
 
@@ -372,12 +373,29 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { ok: true }, { 'Set-Cookie': cookie });
       }
 
+      if (sub === '/request-renew' && method === 'POST') {
+        if (!share) return sendJson(res, 404, { error: '존재하지 않는 링크입니다.' });
+        const key = clientIpKey(req, `renew_${token}`);
+        const now = Date.now();
+        const prev = (renewRateLimit.get(key) || []).filter(t => now - t < 60_000);
+        if (prev.length >= 3) {
+          return sendJson(res, 429, { error: '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.' });
+        }
+        prev.push(now);
+        renewRateLimit.set(key, prev);
+        const body = await readJsonBody(req);
+        const updated = store.requestShareRenew(token, { name: body.name, reason: body.reason });
+        if (!updated) return sendJson(res, 404, { error: '링크를 찾을 수 없습니다.' });
+        return sendJson(res, 200, { ok: true, message: '다시 열람 요청을 전달했습니다. 승인 후 새로고침하면 열립니다.' });
+      }
+
       const access = getShareAccessState(share, req);
       if (!access.ok) {
         return sendJson(res, access.status, {
           error: access.error,
           needsPin: Boolean(access.needsPin),
-          title: access.needsPin ? (share?.title || '보호된 공유 문서') : undefined,
+          canRequestRenew: access.status === 410,
+          title: (access.needsPin || access.status === 410) ? (share?.title || '공유 문서') : undefined,
         });
       }
 
@@ -1181,13 +1199,21 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { share: { ...created, ...buildShareUrl(created.token, ts) }, tailscale: ts });
     }
 
-    const shareAdminMatch = pathname.match(/^\/api\/admin\/shares\/([A-Za-z0-9_-]+)(\/revoke)?$/);
+    const shareAdminMatch = pathname.match(/^\/api\/admin\/shares\/([A-Za-z0-9_-]+)(\/(?:revoke|revive))?$/);
     if (shareAdminMatch) {
       const token = shareAdminMatch[1];
       if (shareAdminMatch[2] === '/revoke' && method === 'POST') {
         const updated = store.revokeShare(token);
         if (!updated) return sendJson(res, 404, { error: '링크를 찾을 수 없습니다.' });
         return sendJson(res, 200, { share: updated });
+      }
+      if (shareAdminMatch[2] === '/revive' && method === 'POST') {
+        const body = await readJsonBody(req);
+        const updated = store.reviveShare(token, body.expiresHours ?? 72);
+        if (!updated) return sendJson(res, 404, { error: '링크를 찾을 수 없습니다.' });
+        const cfg = store.getConfig();
+        const ts = await getTailscaleStatus({ localPort: PORT, httpsPort: cfg.tailscale.httpsPort });
+        return sendJson(res, 200, { share: { ...updated, ...buildShareUrl(updated.token, ts) } });
       }
       if (!shareAdminMatch[2] && method === 'DELETE') {
         store.deleteShare(token);
@@ -1243,9 +1269,30 @@ async function autoConnectTailscaleOnStartup() {
   }
 }
 
-server.listen(PORT, HOST, () => {
-  console.log(`일잘랩 공문우체국 서버 실행 중: http://${HOST}:${PORT}`);
-  console.log(`저장 폴더: ${DATA_DIR}`);
-  console.log('관리 화면은 이 PC에서만 열리며, 외부 공유는 /s/<토큰>, /desk/<토큰>, /portal로만 열립니다.');
-  autoConnectTailscaleOnStartup().catch(() => {});
-});
+export function startServer({ port = PORT, host = HOST } = {}) {
+  return new Promise((resolve, reject) => {
+    const onError = (err) => {
+      server.off('listening', onListening);
+      reject(err);
+    };
+    const onListening = () => {
+      server.off('error', onError);
+      console.log(`일잘랩 공문우체국 서버 실행 중: http://${host}:${port}`);
+      console.log(`저장 폴더: ${DATA_DIR}`);
+      console.log('관리 화면은 이 PC에서만 열리며, 외부 공유는 /s/<토큰>, /desk/<토큰>, /portal로만 열립니다.');
+      autoConnectTailscaleOnStartup().catch(() => {});
+      resolve({ server, port, host, dataDir: DATA_DIR, close: () => server.close() });
+    };
+    server.once('error', onError);
+    server.once('listening', onListening);
+    server.listen(port, host);
+  });
+}
+
+const isDirectEntry = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isDirectEntry) {
+  startServer().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
