@@ -504,7 +504,7 @@ test('릴리스 패키징 및 GitHub 업데이트(SHA-256 검증·data 보존)',
     fs.writeFileSync(path.join(srcApp, 'server.mjs'), '// v1.1.0');
     fs.writeFileSync(path.join(srcApp, 'data', 'secret.txt'), 'SHOULD_NOT_BE_PACKAGED');
 
-    const { zipPath, meta } = packageRelease(srcApp);
+    const { zipPath, meta } = await packageRelease(srcApp);
     const zipBuf = fs.readFileSync(zipPath);
 
     // 대상 앱 (구버전 1.0.0 + 기존 사용자 data/)
