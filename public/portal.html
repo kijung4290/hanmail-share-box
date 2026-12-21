@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>일잘랩 공문우체국 · 전자결재 포털</title>
+<link rel="stylesheet" href="/portal.css">
+</head>
+<body>
+<div id="loginView" class="center-screen">
+  <form id="loginForm" class="login-card">
+    <div class="login-brand">
+      <div class="brand-icon">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><rect x="3" y="4" width="18" height="16" rx="3"/></svg>
+      </div>
+      <h1>일잘랩 공문우체국</h1>
+      <p>전자결재 포털 · 본인 팀 공문과 결재를 처리합니다.</p>
+    </div>
+    <div class="field">
+      <label>아이디</label>
+      <input id="loginUser" type="text" required autocomplete="username" placeholder="아이디 입력">
+    </div>
+    <div class="field">
+      <label>비밀번호</label>
+      <input id="loginPass" type="password" required autocomplete="current-password" placeholder="비밀번호 입력">
+    </div>
+    <div id="loginErr" class="err-text"></div>
+    <button class="btn btn-primary" type="submit">로그인</button>
+  </form>
+</div>
+
+<div id="portalView" class="portal-shell" style="display:none;">
+  <header class="portal-header">
+    <div class="ph-left">
+      <h1>일잘랩 공문우체국</h1>
+      <p id="phSub">전자결재 포털 · 권한에 따라 본인 팀/결재 문서만 표시됩니다.</p>
+    </div>
+    <div class="ph-right">
+      <span id="userPill" class="pill"></span>
+      <span id="teamPill" class="pill pill-muted" style="display:none;"></span>
+      <button id="btnRefresh" class="btn btn-sm" type="button">새로고침</button>
+      <button id="btnLogout" class="btn btn-sm btn-ghost" type="button">로그아웃</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="ptab active" data-tab="pending" type="button">결재 대기 <span id="cntPending">0</span></button>
+    <button class="ptab" data-tab="docs" type="button">접수 공문 <span id="cntDocs">0</span></button>
+    <button class="ptab" data-tab="dispatch" type="button">발송 대장 <span id="cntDp">0</span></button>
+    <button class="ptab" data-tab="new-receipt" type="button">+ 접수 등록</button>
+  </nav>
+
+  <!-- 결재 대기 / 접수 공문 -->
+  <section id="pane-docs" class="panel">
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+      <input id="docSearch" type="search" placeholder="번호, 제목, 팀, 담당자 검색…" style="flex:1;min-width:200px;padding:8px 12px;border-radius:10px;border:1px solid var(--border);background:var(--sunken);">
+    </div>
+    <div class="docs-grid">
+      <div id="docList" class="doc-list"></div>
+      <div id="docDetail" class="detail-pane">
+        <p style="color:var(--faint);text-align:center;margin:auto;">왼쪽에서 문서를 선택해 주세요.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 발송 대장 + 등록 -->
+  <section id="pane-dispatch" class="panel" style="display:none;">
+    <form id="dpForm" style="display:flex; flex-direction:column; gap:10px; padding-bottom:14px; border-bottom:1px solid var(--border);">
+      <h2 style="margin:0;font-size:15.5px;">새 발송 등록 <span id="dpNextBadge" class="pill" style="margin-left:6px;"></span></h2>
+      <div class="grid-3">
+        <div class="field"><label>발송번호 (자동 · 수정 가능)</label><input id="dpDocNumber" type="text"></div>
+        <div class="field"><label>발송일시 (자동)</label><input id="dpSentAt" type="datetime-local"></div>
+        <div class="field"><label>발송방법 *</label><select id="dpMethod"></select></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label>발송처 *</label><input id="dpTarget" type="text" required placeholder="수신처"></div>
+        <div class="field"><label>제목 *</label><input id="dpTitle" type="text" required placeholder="공문 제목"></div>
+      </div>
+      <div class="grid-3">
+        <div class="field"><label>담당 팀</label><select id="dpTeam"></select></div>
+        <div class="field"><label>담당자</label><input id="dpManager" type="text"></div>
+        <div class="field"><label>첨부파일 (선택)</label><input id="dpFile" type="file"></div>
+      </div>
+      <div style="display:flex; justify-content:space-between; gap:8px; align-items:center; flex-wrap:wrap;">
+        <input id="dpNote" type="text" placeholder="비고 (선택)" style="flex:1;min-width:180px;padding:8px 11px;border-radius:10px;border:1px solid var(--border);background:var(--sunken);">
+        <button class="btn btn-primary" type="submit">발송 등록</button>
+      </div>
+      <div id="dpResult" class="result-box" style="display:none;"></div>
+    </form>
+    <div id="dpTableWrap" class="table-wrap"></div>
+  </section>
+
+  <!-- 접수 등록 -->
+  <section id="pane-new-receipt" class="panel" style="display:none;">
+    <h2 style="margin:0;font-size:15.5px;">새 공문 접수 등록 <span id="rcNextBadge" class="pill" style="margin-left:6px;"></span></h2>
+    <form id="rcForm" style="display:flex; flex-direction:column; gap:10px;">
+      <div class="grid-3">
+        <div class="field"><label>접수번호 (자동)</label><input id="rcNumber" type="text"></div>
+        <div class="field"><label>접수일시 (자동)</label><input id="rcDateTime" type="datetime-local"></div>
+        <div class="field"><label>접수자</label><input id="rcReceiver" type="text"></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label>처리과 (팀 선택 시 담당자 자동)</label><select id="rcTeam"></select></div>
+        <div class="field"><label>담당자</label><input id="rcManager" type="text"></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label>공문 제목 *</label><input id="rcSubject" type="text" required></div>
+        <div class="field"><label>발송 기관</label><input id="rcFrom" type="text"></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label>지시/메모 (선택)</label><input id="rcInstruction" type="text"></div>
+        <div class="field"><label>첨부파일 (선택)</label><input id="rcFile" type="file"></div>
+      </div>
+      <div style="display:flex; justify-content:flex-end;">
+        <button class="btn btn-primary" type="submit">접수 등록</button>
+      </div>
+      <div id="rcResult" class="result-box" style="display:none;"></div>
+    </form>
+  </section>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="/portal.js"></script>
+</body>
+</html>

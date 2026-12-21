@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>일잘랩 공문우체국</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div class="app-shell">
+  <!-- 좌측 사이드바 -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="5" width="18" height="14" rx="3"/>
+          <path d="m3 7 9 6 9-6"/>
+        </svg>
+      </div>
+      <div>
+        <h1>일잘랩 공문우체국</h1>
+        <p>스마트오피스 뷰어 · <span id="appVersionPill">v1.0.0</span></p>
+      </div>
+    </div>
+
+    <button id="btnSync" class="btn btn-primary btn-block">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+      <span>한메일 가져오기</span>
+    </button>
+
+    <div id="dropZone" class="drop-mini" role="button" tabindex="0">
+      <strong>파일 · EML 직접 추가</strong>
+      여기로 끌어 놓거나 클릭하세요<br>(HWPX·HWP·DOCX·XLSX·PDF·EML)
+      <input id="fileInput" type="file" multiple hidden>
+    </div>
+
+    <div class="nav-section">
+      <div class="nav-label">분류함</div>
+      <div id="categoryNav"></div>
+    </div>
+
+    <div class="ts-card">
+      <div class="ts-row">
+        <span>Tailscale 외부 링크</span>
+        <span id="tsBadge" class="ts-badge ts-off">확인 중</span>
+      </div>
+      <div id="tsUrlText" class="ts-url">PC가 켜져 있을 때만 링크가 열립니다.</div>
+      <button id="btnOpenTailscale" class="btn btn-sm btn-soft btn-block">공유 모드 설정</button>
+    </div>
+
+    <div class="sidebar-actions">
+      <button id="btnLedger" class="btn btn-sm" style="grid-column:1 / -1;">접수·발송 대장 <span id="receiptCount">0</span>/<span id="dispatchCount">0</span></button>
+      <button id="btnDeskLinks" class="btn btn-sm btn-soft" style="grid-column:1 / -1;">접수·발송 링크 <span id="deskLinkCount">0</span></button>
+      <button id="btnUsers" class="btn btn-sm" style="grid-column:1 / -1;">전자결재 계정 · 포털 <span id="userCount">0</span></button>
+      <button id="btnShares" class="btn btn-sm">링크 관리 <span id="shareCount">0</span></button>
+      <button id="btnSettings" class="btn btn-sm">환경설정</button>
+    </div>
+  </aside>
+
+  <!-- 중간 메일 목록 -->
+  <section class="list-pane">
+    <div class="list-head">
+      <input id="searchInput" class="search-input" type="search" placeholder="제목, 보낸 사람, 첨부파일 검색…">
+      <div class="list-meta">
+        <span id="listTitle">전체</span>
+        <span id="listCount">0건</span>
+      </div>
+    </div>
+    <div id="mailList" class="mail-list"></div>
+  </section>
+
+  <!-- 우측 상세/문서 뷰어 -->
+  <main class="viewer-pane">
+    <div id="emptyState" class="empty-state">
+      <div class="empty-icon">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>
+      </div>
+      <h2>메일과 붙임파일을 여기서 바로 봅니다</h2>
+      <p>다음 한메일을 가져오거나 내 PC의 한글·오피스·PDF·EML 파일을 추가하면<br>스마트오피스 엔진(<code>kordoc</code>)으로 로컬 변환한 뒤, 안전한 공유 링크를 만들 수 있습니다.</p>
+      <div class="empty-actions">
+        <button id="btnEmptySettings" class="btn btn-primary">한메일 연결 설정</button>
+        <button id="btnEmptyUpload" class="btn">파일 직접 추가</button>
+      </div>
+    </div>
+
+    <div id="viewerContent" style="display:none; flex-direction:column; height:100%;">
+      <div class="viewer-header">
+        <div class="vh-top">
+          <div class="vh-title-wrap">
+            <h2 id="vhTitle" class="vh-title"></h2>
+            <div id="vhMeta" class="vh-meta"></div>
+          </div>
+          <div class="vh-actions">
+            <select id="vhCategory" class="cat-select" title="분류 변경"></select>
+            <button id="btnReceipt" class="btn btn-sm btn-soft" title="공문 접수 도장 입력/수정">공문 접수</button>
+            <button id="btnOpenFolder" class="btn btn-sm" title="저장 폴더 열기">폴더</button>
+            <button id="btnDeleteMail" class="btn btn-sm btn-danger" title="삭제">삭제</button>
+            <button id="btnCreateShare" class="btn btn-sm btn-primary">링크 생성</button>
+          </div>
+        </div>
+        <div id="tabBar" class="tab-bar"></div>
+      </div>
+
+      <div id="stampWrap" class="stamp-wrap" style="display:none;"></div>
+
+      <div id="viewerToolbar" class="viewer-toolbar">
+        <div id="tbLeft" class="tb-left"></div>
+        <div id="tbRight" class="tb-right"></div>
+      </div>
+
+      <div id="viewerStage" class="stage"></div>
+    </div>
+  </main>
+</div>
+
+<!-- 링크 생성 모달 -->
+<div id="shareModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>공유 링크 생성</h3>
+      <button class="btn btn-sm btn-ghost" data-close="shareModal">닫기</button>
+    </div>
+    <div class="modal-body" id="shareModalBody">
+      <div class="field">
+        <label>공유 제목</label>
+        <input id="shTitle" type="text">
+      </div>
+      <div class="field">
+        <label>전달할 안내 메모 (선택)</label>
+        <textarea id="shNote" rows="2" placeholder="예: 요청하신 안내문과 첨부 서식입니다."></textarea>
+      </div>
+      <div class="field">
+        <label>공유 범위 선택</label>
+        <div id="shScopeList" class="check-list"></div>
+      </div>
+      <div class="field-grid">
+        <div class="field">
+          <label>유효기간</label>
+          <select id="shExpires">
+            <option value="1">1시간</option>
+            <option value="24">24시간</option>
+            <option value="72" selected>3일</option>
+            <option value="168">7일</option>
+            <option value="720">30일</option>
+            <option value="0">만료 없음</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>열람 비밀번호 (선택, 4~20자)</label>
+          <input id="shPin" type="text" placeholder="비우면 링크만으로 열람">
+        </div>
+      </div>
+      <label class="check-row">
+        <input id="shAllowDownload" type="checkbox">
+        <span>원본 첨부파일 다운로드 허용 (끄면 화면 열람 전용)</span>
+      </label>
+      <div id="shResultArea"></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close="shareModal">닫기</button>
+      <button id="btnConfirmShare" class="btn btn-primary">링크 만들기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 링크 관리 모달 -->
+<div id="sharesModal" class="modal-backdrop">
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <h3>생성한 공유 링크 관리</h3>
+      <button class="btn btn-sm btn-ghost" data-close="sharesModal">닫기</button>
+    </div>
+    <div class="modal-body" id="sharesList"></div>
+  </div>
+</div>
+
+<!-- 환경설정 모달 -->
+<div id="settingsModal" class="modal-backdrop">
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <h3>환경설정</h3>
+      <button class="btn btn-sm btn-ghost" data-close="settingsModal">닫기</button>
+    </div>
+    <div class="settings-tabs">
+      <button class="stab active" data-stab="hanmail">다음 한메일</button>
+      <button class="stab" data-stab="tailscale">Tailscale 공유</button>
+      <button class="stab" data-stab="rules">분류 규칙</button>
+      <button class="stab" data-stab="receipt">접수·발송</button>
+      <button class="stab" data-stab="update">업데이트</button>
+    </div>
+    <div class="modal-body">
+      <!-- 탭 1: 한메일 -->
+      <div id="stab-hanmail" class="stab-panel" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="info-box">
+          <strong>사전 준비 (한 번만 설정)</strong><br>
+          1. PC 웹 <strong>다음 메일 → 환경설정 → IMAP/POP3</strong>에서 <strong>사용함</strong> 저장<br>
+          2. <strong>카카오계정 → 계정 보안 → 2단계 인증 → 앱 비밀번호</strong>에서 새 앱 비밀번호 발급<br>
+          * 기존 계정 비밀번호가 아니라 <strong>앱 비밀번호</strong>를 입력해야 합니다.
+        </div>
+        <div class="field-grid">
+          <div class="field">
+            <label>다음 메일 주소</label>
+            <input id="cfgUser" type="email" placeholder="example@hanmail.net">
+          </div>
+          <div class="field">
+            <label>카카오 앱 비밀번호 <span id="cfgPwStatus" style="font-weight:400; color:var(--ok);"></span></label>
+            <input id="cfgPw" type="password" placeholder="변경할 때만 입력">
+          </div>
+        </div>
+        <div class="field-grid">
+          <div class="field">
+            <label>IMAP 서버 / 포트</label>
+            <div style="display:flex; gap:6px;">
+              <input id="cfgHost" type="text" value="imap.daum.net" style="flex:1;">
+              <input id="cfgPort" type="number" value="993" style="width:86px;">
+            </div>
+          </div>
+          <div class="field">
+            <label>메일함 이름</label>
+            <input id="cfgMailbox" type="text" value="INBOX">
+          </div>
+        </div>
+        <div class="field-grid">
+          <div class="field">
+            <label>한 번에 가져올 최근 메일 수</label>
+            <input id="cfgLimit" type="number" min="1" max="200" value="20">
+          </div>
+          <div class="field">
+            <label>자동 수집 주기 (분, 0=수동)</label>
+            <input id="cfgAutoMin" type="number" min="0" max="1440" value="0">
+          </div>
+        </div>
+        <label class="check-row">
+          <input id="cfgOnlyUnread" type="checkbox">
+          <span>읽지 않은 메일만 가져오기</span>
+        </label>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button id="btnTestImap" class="btn btn-sm">연결 테스트</button>
+          <button id="btnSaveHanmail" class="btn btn-sm btn-primary">한메일 설정 저장</button>
+          <span id="imapTestMsg" style="font-size:12px; color:var(--muted);"></span>
+        </div>
+      </div>
+
+      <!-- 탭 2: Tailscale -->
+      <div id="stab-tailscale" class="stab-panel" style="display:none; flex-direction:column; gap:12px;">
+        <div id="tsStatusBox" class="info-box">Tailscale 상태 확인 중…</div>
+        <div class="field">
+          <label>사용할 HTTPS 포트 (기존 443 포트는 건드리지 않습니다)</label>
+          <select id="cfgTsPort" style="max-width:180px;">
+            <option value="8443">8443 (권장)</option>
+            <option value="10000">10000</option>
+          </select>
+        </div>
+        <div class="mode-cards">
+          <button class="mode-card" data-tsmode="off">
+            <strong>공유 끄기 (로컬 전용)</strong>
+            <span>이 PC(127.0.0.1)에서만 열립니다. 외부 링크 접속이 차단됩니다.</span>
+          </button>
+          <button class="mode-card" data-tsmode="serve">
+            <strong>같은 Tailnet 전용 (Serve)</strong>
+            <span>내 Tailscale 계정 기기(폰·태블릿·다른 PC)에서만 HTTPS로 열립니다.</span>
+          </button>
+          <button class="mode-card" data-tsmode="funnel">
+            <strong>다른 네트워크 공개 (Funnel)</strong>
+            <span>Tailscale이 없는 사람도 링크만으로 열 수 있습니다. PC가 켜져 있을 때만 열립니다.</span>
+          </button>
+        </div>
+        <div class="warn-box">
+          <strong>보안 안내:</strong> Funnel을 켜도 <strong>관리 화면(메일 전체·설정)은 외부에서 전면 차단</strong>되고, 직접 만든 <code>/s/토큰</code> 공유 링크만 열립니다. 개인정보가 담긴 문서에는 꼭 <strong>비밀번호(PIN)</strong>와 <strong>유효기간</strong>을 걸어 주세요.
+        </div>
+        <div class="field">
+          <label>수동 실행 명령어 (참고용)</label>
+          <div id="tsManualCmd" class="code-line"></div>
+        </div>
+      </div>
+
+      <!-- 탭 3: 분류 규칙 -->
+      <div id="stab-rules" class="stab-panel" style="display:none; flex-direction:column; gap:10px;">
+        <div class="info-box">제목·본문 키워드, 보낸 사람 도메인, 첨부파일 확장자로 메일을 자동 분류합니다. 여러 규칙이 겹치면 점수가 가장 높은 분류로 들어갑니다.</div>
+        <div id="rulesEditor" style="display:flex; flex-direction:column; gap:8px;"></div>
+        <div style="display:flex; gap:8px;">
+          <button id="btnAddRule" class="btn btn-sm">+ 분류 규칙 추가</button>
+          <button id="btnSaveRules" class="btn btn-sm btn-primary">분류 규칙 저장</button>
+        </div>
+      </div>
+
+      <!-- 탭 3-2: 공문 접수 기본 설정 -->
+      <div id="stab-receipt" class="stab-panel" style="display:none; flex-direction:column; gap:12px;">
+        <div class="info-box">
+          공문을 접수할 때 자동으로 채워질 <strong>다음 접수번호</strong>, <strong>결재선</strong>, <strong>팀별 담당자(팀장)</strong>를 설정합니다.
+        </div>
+        <div class="field-grid">
+          <div class="field">
+            <label>다음 접수번호 (숫자)</label>
+            <input id="cfgRcNextNum" type="number" min="1" value="1">
+          </div>
+          <div class="field">
+            <label>기본 관장란 (선택)</label>
+            <input id="cfgRcDirector" type="text" placeholder="비우면 접수 시 직접 입력">
+          </div>
+        </div>
+        <div class="field-grid">
+          <div class="field">
+            <label>결재 1행 (예: 부장)</label>
+            <input id="cfgRcLine1" type="text" placeholder="직접 입력 (기본 빈칸)">
+          </div>
+          <div class="field">
+            <label>결재 2행 (예: 과장)</label>
+            <input id="cfgRcLine2" type="text" placeholder="직접 입력 (기본 빈칸)">
+          </div>
+        </div>
+        <div class="field-grid">
+          <div class="field">
+            <label>공람/추가 결재칸 (선택)</label>
+            <input id="cfgRcLine3" type="text" placeholder="비워두면 빈칸">
+          </div>
+          <div class="field">
+            <label>기본 접수자 (비우면 매번 직접 입력)</label>
+            <input id="cfgRcReceiver" type="text" placeholder="예: 비워두기">
+          </div>
+        </div>
+        <div class="field">
+          <label>처리과(팀) → 담당자(팀장) 목록</label>
+          <div id="rcTeamsEditor" style="display:flex; flex-direction:column; gap:6px;"></div>
+          <div><button id="btnAddTeam" class="btn btn-sm" style="margin-top:4px;">+ 팀 추가</button></div>
+        </div>
+        <hr style="border:0;border-top:1px solid var(--border);margin:4px 0;">
+        <div class="info-box">
+          <strong>공문 발송 번호 설정</strong> (형식: <code>원주사 2026-001</code>)
+        </div>
+        <div class="field-grid">
+          <div class="field"><label>문서번호 접두어</label><input id="cfgDpPrefix" type="text" placeholder="원주사"></div>
+          <div class="field"><label>연도</label><input id="cfgDpYear" type="number" min="2000" max="2100"></div>
+        </div>
+        <div class="field-grid">
+          <div class="field"><label>다음 발송번호</label><input id="cfgDpNextNum" type="number" min="1"></div>
+          <div class="field"><label>번호 자릿수 (3 → 001)</label><input id="cfgDpPad" type="number" min="1" max="6"></div>
+        </div>
+        <div class="field">
+          <label>발송방법 목록 (쉼표 구분)</label>
+          <input id="cfgDpMethods" type="text" placeholder="전자문서, 이메일, 우편, 팩스, 직접전달, 기타">
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button id="btnSaveReceiptCfg" class="btn btn-sm btn-primary">접수·발송 설정 저장</button>
+        </div>
+      </div>
+
+      <!-- 탭 4: GitHub 업데이트 -->
+      <div id="stab-update" class="stab-panel" style="display:none; flex-direction:column; gap:12px;">
+        <div id="updateStatusBox" class="info-box">현재 버전 정보를 확인하는 중…</div>
+        <div id="updateNotesBox" style="display:none; background:var(--white); border:1px solid var(--border); border-radius:12px; padding:12px; font-size:12.5px; line-height:1.55; white-space:pre-wrap; max-height:200px; overflow-y:auto;"></div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <button id="btnCheckUpdate" class="btn btn-sm">GitHub 업데이트 확인</button>
+          <button id="btnApplyUpdate" class="btn btn-sm btn-primary" style="display:none;">지금 업데이트 적용</button>
+          <a id="updateReleaseLink" class="btn btn-sm" href="#" target="_blank" rel="noopener" style="display:none;">릴리스 페이지</a>
+        </div>
+        <div class="warn-box">
+          <strong>안전 안내:</strong> 업데이트 시 프로그램 파일만 교체되며, <code>data/</code> 폴더의 메일·첨부파일·한메일 설정·공유 링크는 그대로 유지됩니다. 적용 전 자동 백업이 <code>tmp/</code>에 저장됩니다.
+        </div>
+        <div class="field">
+          <label>수동 업데이트 (또는 새 PC 설치)</label>
+          <div id="updateManualCmd" class="code-line">업데이트.cmd 실행 (또는 irm https://raw.githubusercontent.com/kijung4290/hanmail-share-box/main/install.ps1 | iex)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 로컬 파일 직접 추가 모달 -->
+<div id="uploadModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>로컬 파일 직접 추가</h3>
+      <button class="btn btn-sm btn-ghost" data-close="uploadModal">닫기</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>묶음 제목</label>
+        <input id="upTitle" type="text" placeholder="예: 12월 사업 안내문">
+      </div>
+      <div class="field">
+        <label>간단 메모 (본문으로 표시)</label>
+        <textarea id="upBody" rows="3" placeholder="전달할 내용이나 참고 메모를 적어 주세요."></textarea>
+      </div>
+      <div class="field">
+        <label>선택된 파일</label>
+        <div id="upFileList" class="check-list"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close="uploadModal">취소</button>
+      <button id="btnConfirmUpload" class="btn btn-primary">변환해서 추가</button>
+    </div>
+  </div>
+</div>
+
+<!-- 공문 접수 입력/수정 모달 -->
+<div id="receiptModal" class="modal-backdrop">
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <h3 id="rcModalTitle">공문 접수</h3>
+      <button class="btn btn-sm btn-ghost" data-close="receiptModal">닫기</button>
+    </div>
+    <div class="modal-body">
+      <div id="rcPreviewStamp" style="display:flex; justify-content:center;"></div>
+      <div class="field-grid">
+        <div class="field">
+          <label>접수번호 (순서대로 자동 · 수정 가능)</label>
+          <input id="rcNumber" type="text" placeholder="예: 1">
+        </div>
+        <div class="field">
+          <label>접수일시 (현재 시간 자동 · 수정 가능)</label>
+          <input id="rcDateTime" type="datetime-local">
+        </div>
+      </div>
+      <div class="field-grid">
+        <div class="field">
+          <label>처리과 (팀 선택 시 담당자 자동 입력)</label>
+          <select id="rcTeam"></select>
+        </div>
+        <div class="field">
+          <label>담당자 (수정 가능)</label>
+          <input id="rcManager" type="text" placeholder="팀장 이름">
+        </div>
+      </div>
+      <div class="field-grid">
+        <div class="field">
+          <label>관장란 (서명/확인 메모 · 수정 가능)</label>
+          <input id="rcDirector" type="text" placeholder="비우면 도장 칸이 빈칸(서명용)">
+        </div>
+        <div class="field">
+          <label>지시사항 (선택)</label>
+          <input id="rcInstruction" type="text" placeholder="관장 지시사항">
+        </div>
+      </div>
+      <div class="field-grid">
+        <div class="field">
+          <label>결재 1행</label>
+          <input id="rcLine1" type="text" placeholder="설정에서 기본값 입력 가능">
+        </div>
+        <div class="field">
+          <label>결재 2행</label>
+          <input id="rcLine2" type="text" placeholder="설정에서 기본값 입력 가능">
+        </div>
+      </div>
+      <div class="field-grid">
+        <div class="field">
+          <label>공람 / 추가 결재 (선택)</label>
+          <input id="rcLine3" type="text" placeholder="필요 시 입력">
+        </div>
+        <div class="field">
+          <label>접수자 (직접 입력)</label>
+          <input id="rcReceiver" type="text" placeholder="직접 입력">
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot" style="justify-content:space-between;">
+      <button id="btnClearReceipt" class="btn btn-danger" style="display:none;">접수 취소</button>
+      <div style="display:flex; gap:8px; margin-left:auto;">
+        <button class="btn" data-close="receiptModal">닫기</button>
+        <button id="btnSaveReceipt" class="btn btn-primary">접수 저장</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 공문 접수·발송 대장 모달 -->
+<div id="ledgerModal" class="modal-backdrop">
+  <div class="modal modal-xl">
+    <div class="modal-head">
+      <h3>공문 접수 · 발송 대장</h3>
+      <button class="btn btn-sm btn-ghost" data-close="ledgerModal">닫기</button>
+    </div>
+    <div class="settings-tabs">
+      <button class="stab active" data-ltab="receipt">접수 대장</button>
+      <button class="stab" data-ltab="dispatch">발송 대장</button>
+    </div>
+    <div class="modal-body">
+      <div id="ledgerRcPane" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <select id="ledgerTeamFilter" class="cat-select"></select>
+          <input id="ledgerSearch" class="search-input" type="search" placeholder="번호, 제목, 팀, 담당자, 접수자 검색…" style="flex:1; min-width:180px;">
+          <button id="btnOpenDeskLinksFromLedger" class="btn btn-sm">직원 링크</button>
+          <a class="btn btn-sm btn-soft" href="/api/admin/receipts.csv">CSV 내보내기</a>
+        </div>
+        <div id="ledgerTableWrap" style="overflow-x:auto;"></div>
+      </div>
+
+      <div id="ledgerDpPane" style="display:none; flex-direction:column; gap:10px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <select id="dpTeamFilter" class="cat-select"></select>
+          <select id="dpMethodFilter" class="cat-select"></select>
+          <input id="dpSearch" class="search-input" type="search" placeholder="발송번호, 발송처, 제목, 담당자 검색…" style="flex:1; min-width:180px;">
+          <button id="btnNewDispatch" class="btn btn-sm btn-primary">+ 발송 등록</button>
+          <a class="btn btn-sm btn-soft" href="/api/admin/dispatches.csv">CSV 내보내기</a>
+        </div>
+        <div id="dpTableWrap" style="overflow-x:auto;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 공문 발송 등록/수정 모달 -->
+<div id="dispatchModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="dpModalTitle">공문 발송 등록</h3>
+      <button class="btn btn-sm btn-ghost" data-close="dispatchModal">닫기</button>
+    </div>
+    <div class="modal-body">
+      <div class="field-grid">
+        <div class="field">
+          <label>발송번호 (자동 · 수정 가능)</label>
+          <input id="dpDocNumber" type="text" placeholder="원주사 2026-001">
+        </div>
+        <div class="field">
+          <label>발송일시 (현재 시간 자동)</label>
+          <input id="dpSentAt" type="datetime-local">
+        </div>
+      </div>
+      <div class="field-grid">
+        <div class="field">
+          <label>발송처 (수신처) *</label>
+          <input id="dpTarget" type="text" placeholder="예: 원주시청">
+        </div>
+        <div class="field">
+          <label>발송방법 *</label>
+          <select id="dpMethod"></select>
+        </div>
+      </div>
+      <div class="field">
+        <label>제목 *</label>
+        <input id="dpTitle" type="text" placeholder="발송 문서 제목">
+      </div>
+      <div class="field-grid">
+        <div class="field">
+          <label>담당 팀 (선택 시 담당자 자동 입력)</label>
+          <select id="dpTeam"></select>
+        </div>
+        <div class="field">
+          <label>담당자 (자동 · 수정 가능)</label>
+          <input id="dpManager" type="text" placeholder="담당자 이름">
+        </div>
+      </div>
+      <div class="field-grid">
+        <div class="field"><label>발송자 (직접 입력)</label><input id="dpSender" type="text" placeholder="직접 입력"></div>
+        <div class="field"><label>비고</label><input id="dpNote" type="text" placeholder="참고 메모"></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close="dispatchModal">닫기</button>
+      <button id="btnSaveDispatch" class="btn btn-primary">발송 저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 직원용 접수·발송 전용 링크 모달 (/desk/<token>) -->
+<div id="deskLinksModal" class="modal-backdrop">
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <h3>직원용 접수 · 발송 링크</h3>
+      <button class="btn btn-sm btn-ghost" data-close="deskLinksModal">닫기</button>
+    </div>
+    <div class="modal-body">
+      <div class="info-box">
+        다른 네트워크의 직원들이 이 링크(<code>/desk/토큰</code>)로 접속해 <strong>공문 접수·발송 등록</strong>과 대장 조회를 직접 할 수 있습니다. <strong>관리 화면(메일함·설정)은 계속 외부 차단</strong>됩니다.
+      </div>
+      <div class="field-grid">
+        <div class="field"><label>링크 제목</label><input id="dlTitle" type="text" value="공문 접수·발송 포털"></div>
+        <div class="field"><label>비밀번호 (선택, 4~20자)</label><input id="dlPin" type="text" placeholder="비우면 링크만으로 접속"></div>
+      </div>
+      <div class="field-grid">
+        <div class="field">
+          <label>유효기간</label>
+          <select id="dlExpires">
+            <option value="24">24시간</option>
+            <option value="168">7일</option>
+            <option value="720" selected>30일</option>
+            <option value="2160">90일</option>
+            <option value="0">만료 없음</option>
+          </select>
+        </div>
+        <div class="field" style="justify-content:center; gap:4px;">
+          <label style="display:flex;gap:6px;align-items:center;"><input id="dlAllowRc" type="checkbox" checked> 접수 등록 허용</label>
+          <label style="display:flex;gap:6px;align-items:center;"><input id="dlAllowDp" type="checkbox" checked> 발송 등록 허용</label>
+          <label style="display:flex;gap:6px;align-items:center;"><input id="dlAllowHist" type="checkbox" checked> 대장 조회 허용</label>
+        </div>
+      </div>
+      <div><button id="btnCreateDeskLink" class="btn btn-sm btn-primary">새 접수·발송 링크 만들기</button></div>
+      <div id="dlResultArea"></div>
+      <div id="dlList" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 전자결재 계정 관리 모달 -->
+<div id="usersModal" class="modal-backdrop">
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <h3>전자결재 계정 · 포털 (/portal)</h3>
+      <button class="btn btn-sm btn-ghost" data-close="usersModal">닫기</button>
+    </div>
+    <div class="modal-body">
+      <div id="portalUrlCard" class="result-url-card"></div>
+      <div class="info-box">
+        <strong>권한 분리 안내:</strong> <strong>팀장/직원</strong> 계정은 본인 소속 팀의 접수·발송 공문만 볼 수 있습니다. <strong>관장/부장/과장</strong>은 결재선에 지정된 문서를 순차 승인/반려합니다.
+      </div>
+      <div class="field-grid">
+        <div class="field"><label>아이디 (영문·숫자 3자 이상)</label><input id="uUsername" type="text" placeholder="예: team1_lead"></div>
+        <div class="field"><label>비밀번호 (6자 이상)</label><input id="uPassword" type="password" placeholder="초기 비밀번호"></div>
+      </div>
+      <div class="field-grid">
+        <div class="field"><label>이름 (표시명)</label><input id="uDisplayName" type="text" placeholder="예: 홍길동"></div>
+        <div class="field"><label>직책</label><input id="uTitle" type="text" placeholder="예: 팀장 / 과장 / 부장 / 관장"></div>
+      </div>
+      <div class="field-grid">
+        <div class="field"><label>역할</label><select id="uRole"></select></div>
+        <div class="field"><label>소속 팀 (팀장·직원은 필수)</label><select id="uTeam"></select></div>
+      </div>
+      <div><button id="btnCreateUser" class="btn btn-sm btn-primary">+ 계정 추가</button></div>
+      <div id="usersList" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 결재 올리기 모달 -->
+<div id="approvalModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="appModalTitle">결재선 지정 · 상신</h3>
+      <button class="btn btn-sm btn-ghost" data-close="approvalModal">닫기</button>
+    </div>
+    <div class="modal-body">
+      <div class="info-box">위에서 아래 순서대로 결재가 진행됩니다. 승인/반려 결과가 공문 접수 도장 칸에 자동으로 반영됩니다.</div>
+      <div id="approvalStepsEditor" style="display:flex; flex-direction:column; gap:8px;"></div>
+      <div><button id="btnAddAppStep" class="btn btn-sm">+ 결재 단계 추가</button></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" data-close="approvalModal">닫기</button>
+      <button id="btnSubmitApproval" class="btn btn-primary">결재 상신</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="/app.js"></script>
+</body>
+</html>

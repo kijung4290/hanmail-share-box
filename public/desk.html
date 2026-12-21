@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>일잘랩 공문우체국 · 공문 접수·발송</title>
+<link rel="stylesheet" href="/desk.css">
+</head>
+<body>
+<div id="loadingView" class="center-screen">
+  <div class="gate-card"><h1>포털을 불러오는 중…</h1><p>잠시만 기다려 주세요.</p></div>
+</div>
+
+<div id="errorView" class="center-screen" style="display:none;">
+  <div class="gate-card">
+    <h1>링크를 열 수 없습니다</h1>
+    <p id="errorMsg"></p>
+  </div>
+</div>
+
+<div id="pinView" class="center-screen" style="display:none;">
+  <form id="pinForm" class="gate-card">
+    <h1 id="pinTitle">공문 접수·발송 포털</h1>
+    <p>전달받은 비밀번호를 입력해 주세요.</p>
+    <input id="pinInput" class="gate-input" type="password" placeholder="비밀번호 입력" required autocomplete="off">
+    <div id="pinError" class="gate-error"></div>
+    <button class="btn btn-primary" type="submit">들어가기</button>
+  </form>
+</div>
+
+<div id="deskView" class="desk-wrap" style="display:none;">
+  <header class="desk-header">
+    <div class="dh-top">
+      <div>
+        <h1 id="deskTitle">일잘랩 공문우체국 · 접수·발송</h1>
+        <p class="dh-sub">접수번호·발송번호와 일시는 자동으로 채워지며, 팀을 선택하면 담당자가 자동으로 입력됩니다.</p>
+      </div>
+      <div id="deskMeta" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+    </div>
+    <nav id="deskTabs" class="desk-tabs"></nav>
+  </header>
+
+  <!-- 탭 1: 공문 접수 -->
+  <section id="tab-receipt" class="panel" style="display:none;">
+    <div class="number-banner">
+      <span>다음 자동 접수번호</span>
+      <strong id="rcNextBadge">#1</strong>
+    </div>
+    <div id="rcStampPreview"></div>
+    <form id="rcForm" style="display:flex; flex-direction:column; gap:12px;">
+      <div class="grid-3">
+        <div class="field">
+          <label>접수번호 (자동 · 수정 가능)</label>
+          <input id="rcNumber" type="text">
+        </div>
+        <div class="field">
+          <label>접수일시 (자동)</label>
+          <input id="rcDateTime" type="datetime-local">
+        </div>
+        <div class="field">
+          <label>접수자 (직접 입력)</label>
+          <input id="rcReceiver" type="text" placeholder="예: 본인 이름">
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label>처리과 (팀 선택 시 담당자 자동 입력)</label>
+          <select id="rcTeam"></select>
+        </div>
+        <div class="field">
+          <label>담당자 (자동 · 수정 가능)</label>
+          <input id="rcManager" type="text" placeholder="팀장/담당자 이름">
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label>공문 제목 *</label>
+          <input id="rcSubject" type="text" required placeholder="접수할 공문 제목">
+        </div>
+        <div class="field">
+          <label>발송 기관 / 보낸 곳</label>
+          <input id="rcFrom" type="text" placeholder="예: 원주시청">
+        </div>
+      </div>
+      <div class="grid-3">
+        <div class="field"><label>관장란 (선택)</label><input id="rcDirector" type="text"></div>
+        <div class="field"><label>결재 1행</label><input id="rcLine1" type="text"></div>
+        <div class="field"><label>결재 2행</label><input id="rcLine2" type="text"></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label>지시사항 (선택)</label><input id="rcInstruction" type="text"></div>
+        <div class="field"><label>공문 파일 첨부 (선택, 25MB 이하)</label><input id="rcFile" type="file"></div>
+      </div>
+      <div style="display:flex; justify-content:flex-end;">
+        <button id="btnRcSubmit" class="btn btn-primary" type="submit">공문 접수 등록</button>
+      </div>
+    </form>
+    <div id="rcResult" class="result-box" style="display:none;"></div>
+  </section>
+
+  <!-- 탭 2: 공문 발송 -->
+  <section id="tab-dispatch" class="panel" style="display:none;">
+    <div class="number-banner">
+      <span>다음 자동 발송번호</span>
+      <strong id="dpNextBadge">원주사 2026-001</strong>
+    </div>
+    <form id="dpForm" style="display:flex; flex-direction:column; gap:12px;">
+      <div class="grid-3">
+        <div class="field">
+          <label>발송번호 (자동 · 수정 가능)</label>
+          <input id="dpDocNumber" type="text" placeholder="원주사 2026-001">
+        </div>
+        <div class="field">
+          <label>발송일시 (자동)</label>
+          <input id="dpSentAt" type="datetime-local">
+        </div>
+        <div class="field">
+          <label>발송방법 *</label>
+          <select id="dpMethod"></select>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label>발송처 (수신처) *</label>
+          <input id="dpTarget" type="text" required placeholder="예: 원주시청 복지정책과">
+        </div>
+        <div class="field">
+          <label>제목 *</label>
+          <input id="dpTitle" type="text" required placeholder="발송할 공문 제목">
+        </div>
+      </div>
+      <div class="grid-3">
+        <div class="field">
+          <label>담당 팀 (선택 시 담당자 자동 입력)</label>
+          <select id="dpTeam"></select>
+        </div>
+        <div class="field">
+          <label>담당자 (자동 · 수정 가능)</label>
+          <input id="dpManager" type="text" placeholder="담당자 이름">
+        </div>
+        <div class="field">
+          <label>발송자 (직접 입력)</label>
+          <input id="dpSender" type="text" placeholder="예: 본인 이름">
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label>비고 (선택)</label><input id="dpNote" type="text" placeholder="참고 메모"></div>
+        <div class="field"><label>발송 공문 파일 첨부 (선택, 25MB 이하)</label><input id="dpFile" type="file"></div>
+      </div>
+      <div style="display:flex; justify-content:flex-end;">
+        <button id="btnDpSubmit" class="btn btn-primary" type="submit">공문 발송 등록</button>
+      </div>
+    </form>
+    <div id="dpResult" class="result-box" style="display:none;"></div>
+  </section>
+
+  <!-- 탭 3: 대장 조회 -->
+  <section id="tab-history" class="panel" style="display:none;">
+    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
+      <div style="display:flex; gap:6px;">
+        <button id="hTabRc" class="dtab active" type="button">접수 대장</button>
+        <button id="hTabDp" class="dtab" type="button">발송 대장</button>
+      </div>
+      <input id="hSearch" type="search" placeholder="번호, 제목, 발송처, 팀, 담당자 검색…" style="padding:8px 12px;border-radius:10px;border:1px solid var(--border);background:var(--sunken);min-width:220px;">
+    </div>
+    <div id="historyTableWrap" class="table-wrap"></div>
+  </section>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="/desk.js"></script>
+</body>
+</html>

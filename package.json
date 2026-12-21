@@ -1,0 +1,25 @@
+{
+  "name": "hanmail-share-box",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "일잘랩 공문우체국 — 다음 한메일 수집·첨부파일 분류·스마트오피스 기반 로컬 변환·Tailscale 링크 공유·전자결재",
+  "author": "kijung4290",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kijung4290/hanmail-share-box.git"
+  },
+  "homepage": "https://github.com/kijung4290/hanmail-share-box#readme",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "package:release": "node build/package-release.mjs",
+    "update:check": "node lib/updater.mjs --check",
+    "update:apply": "node lib/updater.mjs --apply"
+  },
+  "dependencies": {
+    "imapflow": "^1.0.171",
+    "kordoc": "^4.25.40",
+    "mailparser": "^3.7.2"
+  }
+}

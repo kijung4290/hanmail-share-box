@@ -1,0 +1,58 @@
+name: 일잘랩 공문우체국 릴리스 게시
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: 버전과 태그 일치 확인
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          if ($env:GITHUB_REF_TYPE -ne 'tag' -or $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "package.json 버전($version)과 태그($env:GITHUB_REF_NAME)가 일치해야 합니다."
+          }
+      - run: npm ci --no-fund
+      - run: npm test
+      - run: npm run package:release
+      - name: GitHub Releases 게시
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $version = $tag.Substring(1)
+          $zip = "release/hanmail-share-box-v$version.zip"
+          $meta = "release/version.json"
+          foreach ($file in @($zip, $meta)) {
+            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
+              throw "릴리스 파일을 찾을 수 없습니다: $file"
+            }
+          }
+          $exists = gh release view $tag --json isDraft --jq '.isDraft' 2>$null
+          if ($LASTEXITCODE -eq 0 -and $exists -eq 'false') { return }
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --draft --verify-tag --title "일잘랩 공문우체국 $tag" --generate-notes
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          gh release upload $tag $zip $meta --clobber
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release edit $tag --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
