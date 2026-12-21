@@ -555,8 +555,8 @@ function renderSharesModal() {
 
 // ── 환경설정 ──
 function switchSettingsTab(name) {
-  document.querySelectorAll('.stab').forEach(b => b.classList.toggle('active', b.dataset.stab === name));
-  document.querySelectorAll('.stab-panel').forEach(p => { p.style.display = p.id === `stab-${name}` ? 'flex' : 'none'; });
+  document.querySelectorAll('#settingsModal .stab').forEach(b => b.classList.toggle('active', b.dataset.stab === name));
+  document.querySelectorAll('#settingsModal .stab-panel').forEach(p => { p.style.display = p.id === `stab-${name}` ? 'flex' : 'none'; });
 }
 
 function populateSettings() {
@@ -969,6 +969,7 @@ function renderReceiptSettingsEditor() {
   $('#cfgDpMethods').value = (dp.methods || ['전자문서', '이메일', '우편', '팩스', '직접전달', '기타']).join(', ');
   editingTeams = JSON.parse(JSON.stringify(rc.teams || []));
   drawTeamsEditor();
+  updateSettingsReceiptPreview();
 }
 
 function drawTeamsEditor() {
@@ -988,38 +989,95 @@ function drawTeamsEditor() {
 
   box.querySelectorAll('.team-row').forEach(row => {
     const i = Number(row.dataset.idx);
-    row.querySelector('.t-name').addEventListener('input', e => { editingTeams[i].name = e.target.value; });
-    row.querySelector('.t-short').addEventListener('input', e => { editingTeams[i].shortName = e.target.value; });
-    row.querySelector('.t-leader').addEventListener('input', e => { editingTeams[i].leader = e.target.value; });
+    row.querySelector('.t-name').addEventListener('input', e => { editingTeams[i].name = e.target.value; updateSettingsReceiptPreview(); });
+    row.querySelector('.t-short').addEventListener('input', e => { editingTeams[i].shortName = e.target.value; updateSettingsReceiptPreview(); });
+    row.querySelector('.t-leader').addEventListener('input', e => { editingTeams[i].leader = e.target.value; updateSettingsReceiptPreview(); });
     row.querySelector('.t-del').addEventListener('click', () => {
       editingTeams.splice(i, 1);
       drawTeamsEditor();
+      updateSettingsReceiptPreview();
     });
   });
+}
+
+function updateSettingsRailMeta() {
+  const hm = state.config?.hanmail;
+  const ts = state.tailscale;
+  const hmMeta = $('#stabMetaHanmail');
+  const hmPill = $('#hmStatusPill');
+  if (hmMeta) hmMeta.textContent = hm?.user && hm?.hasPassword ? '계정 저장됨' : '설정 필요';
+  if (hmPill) {
+    hmPill.className = `ts-badge ${hm?.user && hm?.hasPassword ? 'ts-serve' : 'ts-off'}`;
+    hmPill.textContent = hm?.user && hm?.hasPassword ? '계정 저장됨' : '미설정';
+  }
+  const tsMeta = $('#stabMetaTs');
+  const tsModalBadge = $('#tsModalBadge');
+  if (ts) {
+    const label = ts.mode === 'funnel' ? 'Funnel 공개' : ts.mode === 'serve' ? 'Tailnet 전용' : ts.mode === 'conflict' ? '포트 충돌' : '로컬 전용';
+    const cls = ts.mode === 'funnel' ? 'ts-funnel' : ts.mode === 'serve' ? 'ts-serve' : ts.mode === 'conflict' ? 'ts-conflict' : 'ts-off';
+    if (tsMeta) tsMeta.textContent = label;
+    if (tsModalBadge) { tsModalBadge.className = `ts-badge ${cls}`; tsModalBadge.textContent = label; }
+  }
+  const rMeta = $('#stabMetaRules');
+  if (rMeta) rMeta.textContent = `${(state.config?.rules || []).length}개 규칙`;
+  const rcMeta = $('#stabMetaReceipt');
+  if (rcMeta) rcMeta.textContent = `팀 ${(state.config?.receipt?.teams || []).length}개`;
+  const uMeta = $('#stabMetaUpdate');
+  if (uMeta && state.app?.version) uMeta.textContent = `v${state.app.version}`;
+  const heroVer = $('#updateHeroVer');
+  if (heroVer && state.app?.version) heroVer.textContent = `v${state.app.version}`;
+}
+
+function updateSettingsReceiptPreview() {
+  const stampEl = $('#cfgStampPreview');
+  if (stampEl) {
+    const firstTeam = editingTeams[0] || null;
+    stampEl.innerHTML = renderStampTableHtml({
+      number: $('#cfgRcNextNum')?.value || 1,
+      receivedAt: nowDateTimeLocal(),
+      teamShort: firstTeam?.shortName || firstTeam?.name || '처리과',
+      manager: firstTeam?.leader || '담당자',
+      director: $('#cfgRcDirector')?.value.trim() || '',
+      line1: $('#cfgRcLine1')?.value.trim() || '',
+      line2: $('#cfgRcLine2')?.value.trim() || '',
+      line3: $('#cfgRcLine3')?.value.trim() || '',
+      receiver: $('#cfgRcReceiver')?.value.trim() || '',
+    });
+  }
+  const dpPrev = $('#cfgDpCodePreview');
+  if (dpPrev) {
+    const prefix = $('#cfgDpPrefix')?.value.trim() || '원주사';
+    const year = $('#cfgDpYear')?.value || new Date().getFullYear();
+    const num = Number($('#cfgDpNextNum')?.value || 1);
+    const pad = Math.max(1, Math.min(6, Number($('#cfgDpPad')?.value || 3)));
+    dpPrev.textContent = `${prefix} ${year}-${String(num).padStart(pad, '0')}`;
+  }
 }
 
 function renderTailscaleSettings() {
   const ts = state.tailscale;
   if (!ts) return;
+  updateSettingsRailMeta();
   $('#cfgTsPort').value = String(ts.httpsPort || 8443);
   const existing = (ts.existingPorts || [])
     .map(p => `${p.port}→${p.proxy} (${p.isFunnel ? 'Funnel' : 'Serve'})`)
     .join(', ');
   const statusBox = $('#tsStatusBox');
   if (!ts.installed) {
-    statusBox.innerHTML = `<strong>Tailscale 미설치:</strong> ${esc(ts.error || '')}`;
+    statusBox.innerHTML = `<div class="ts-kv" style="grid-column:1 / -1;"><span>상태</span><strong>Tailscale 미설치 — ${esc(ts.error || '')}</strong></div>`;
   } else {
+    const modeText = ts.mode === 'funnel' ? '외부 공개 (Funnel)' : ts.mode === 'serve' ? 'Tailnet 전용 (Serve)' : ts.mode === 'conflict' ? '포트 충돌' : '로컬 전용 (끔)';
     statusBox.innerHTML = `
-      <strong>기기 주소:</strong> ${esc(ts.dnsName || '-')}<br>
-      <strong>현재 모드:</strong> ${ts.mode === 'funnel' ? '외부 공개(Funnel)' : ts.mode === 'serve' ? 'Tailnet 전용(Serve)' : ts.mode === 'conflict' ? '포트 충돌' : '로컬 전용(끔)'}<br>
-      <strong>Funnel 권한:</strong> ${ts.canFunnel ? '사용 가능' : '관리 콘솔에서 funnel 권한 필요'}<br>
-      <strong>기존 포트 매핑(보호됨):</strong> ${esc(existing || '없음')}
+      <div class="ts-kv"><span>기기 주소</span><strong>${esc(ts.dnsName || '-')}</strong></div>
+      <div class="ts-kv"><span>현재 연결 모드</span><strong>${modeText}</strong></div>
+      <div class="ts-kv"><span>Funnel 권한</span><strong>${ts.canFunnel ? '사용 가능' : '관리 콘솔에서 허용 필요'}</strong></div>
+      <div class="ts-kv"><span>기존 보호 포트</span><strong>${esc(existing || '없음')}</strong></div>
     `;
   }
   document.querySelectorAll('.mode-card').forEach(c => {
     c.classList.toggle('active', c.dataset.tsmode === ts.mode);
   });
-  $('#tsManualCmd').textContent = `${ts.commands.funnel}\n(끄기: ${ts.commands.off})`;
+  $('#tsManualCmd').textContent = `${ts.commands.funnel}\n# 끄기: ${ts.commands.off}`;
 }
 
 let editingRules = [];
@@ -1149,6 +1207,7 @@ async function refreshBootstrap() {
   state.localPort = data.localPort;
   const vp = $('#appVersionPill');
   if (vp) vp.textContent = `v${state.app.version}`;
+  updateSettingsRailMeta();
   if (!state.selectedMailId && state.mails.length) {
     state.selectedMailId = state.mails[0].id;
   }
@@ -1161,7 +1220,7 @@ async function runUpdateCheck() {
   const applyBtn = $('#btnApplyUpdate');
   const linkEl = $('#updateReleaseLink');
   const repo = state.app?.repository || 'kijung4290/hanmail-share-box';
-  $('#updateManualCmd').textContent = `업데이트.cmd 실행\n새 PC 설치: irm https://raw.githubusercontent.com/${repo}/main/install.ps1 | iex`;
+  $('#updateManualCmd').textContent = `irm https://raw.githubusercontent.com/${repo}/main/install.ps1 | iex`;
   box.textContent = `GitHub(${repo})에서 최신 릴리스 확인 중…`;
   notesBox.style.display = 'none';
   applyBtn.style.display = 'none';
@@ -1169,20 +1228,20 @@ async function runUpdateCheck() {
   try {
     const info = await api('/api/admin/update/check');
     if (!info.ok) {
-      box.innerHTML = `<strong>현재 버전:</strong> v${esc(info.version)} (${esc(info.repository)})<br>${esc(info.error || '확인 실패')}`;
+      box.textContent = `현재 v${info.version} · ${info.error || '확인 실패'}`;
       return;
     }
     linkEl.href = info.htmlUrl;
     linkEl.style.display = 'inline-flex';
     if (info.hasUpdate) {
-      box.innerHTML = `<strong>새 버전이 있습니다!</strong> v${esc(info.version)} → <strong>v${esc(info.latestVersion)}</strong><br>저장소: ${esc(info.repository)}`;
+      box.innerHTML = `새 버전이 있습니다! v${esc(info.version)} → <strong>v${esc(info.latestVersion)}</strong>`;
       if (info.notes) {
         notesBox.textContent = info.notes;
         notesBox.style.display = 'block';
       }
       applyBtn.style.display = 'inline-flex';
     } else {
-      box.innerHTML = `<strong>최신 버전을 사용 중입니다.</strong> (v${esc(info.version)})<br>저장소: ${esc(info.repository)}`;
+      box.innerHTML = `최신 버전을 사용 중입니다. (<strong>v${esc(info.version)}</strong>)`;
     }
   } catch (err) {
     box.textContent = `업데이트 확인 오류: ${err.message}`;
@@ -1196,7 +1255,7 @@ function bindEvents() {
   document.querySelectorAll('.modal-backdrop').forEach(bd => {
     bd.addEventListener('click', e => { if (e.target === bd) bd.classList.remove('open'); });
   });
-  document.querySelectorAll('.stab').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#settingsModal .stab').forEach(b => b.addEventListener('click', () => {
     switchSettingsTab(b.dataset.stab);
     if (b.dataset.stab === 'update') runUpdateCheck();
   }));
@@ -1444,7 +1503,14 @@ function drawApprovalSteps() {
   $('#btnAddTeam').addEventListener('click', () => {
     editingTeams.push({ id: `team_${Date.now().toString(36)}`, name: '새 팀', shortName: '새팀', leader: '' });
     drawTeamsEditor();
+    updateSettingsReceiptPreview();
   });
+  ['#cfgRcNextNum', '#cfgRcDirector', '#cfgRcLine1', '#cfgRcLine2', '#cfgRcLine3', '#cfgRcReceiver', '#cfgDpPrefix', '#cfgDpYear', '#cfgDpNextNum', '#cfgDpPad'].forEach(sel => {
+    const el = $(sel);
+    if (el) el.addEventListener('input', updateSettingsReceiptPreview);
+  });
+  $('#btnCopyTsCmd')?.addEventListener('click', () => copyText($('#tsManualCmd').textContent.split('\n')[0]));
+  $('#btnCopyInstallCmd')?.addEventListener('click', () => copyText($('#updateManualCmd').textContent));
   $('#btnSaveReceiptCfg').addEventListener('click', async () => {
     try {
       const res = await api('/api/admin/config', {

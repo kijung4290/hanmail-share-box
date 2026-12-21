@@ -1,6 +1,6 @@
 {
   "name": "hanmail-share-box",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "일잘랩 공문우체국 — 다음 한메일 수집·첨부파일 분류·스마트오피스 기반 로컬 변환·Tailscale 링크 공유·전자결재",
