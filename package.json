@@ -1,6 +1,6 @@
 {
   "name": "hanmail-share-box",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "main": "electron/main.cjs",
@@ -14,10 +14,13 @@
   "scripts": {
     "start": "node server.mjs",
     "electron:start": "electron .",
+    "make:en": "node build/make-en.mjs",
+    "electron:start:en": "node build/make-en.mjs && electron dist-en",
     "test": "node --test test/*.test.mjs",
     "icon": "node build/make-icon.mjs",
     "package:release": "node build/package-release.mjs",
     "build:win": "node build/make-icon.mjs && electron-builder --win nsis --x64 --publish never",
+    "build:win:en": "node build/make-icon.mjs && node build/make-en.mjs && electron-builder --config build/electron-builder.en.cjs --win nsis --x64 --publish never",
     "update:check": "node lib/updater.mjs --check",
     "update:apply": "node lib/updater.mjs --apply"
   },

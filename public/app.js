@@ -1328,12 +1328,12 @@ async function runUpdateCheck() {
     linkEl.href = info.htmlUrl;
     linkEl.style.display = 'inline-flex';
     if (info.hasUpdate) {
-      box.innerHTML = `새 버전이 있습니다! v${esc(info.version)} → <strong>v${esc(info.latestVersion)}</strong>`;
+      box.innerHTML = `새 버전이 있습니다! v${esc(info.version)} → <strong>v${esc(info.latestVersion)}</strong>${info.desktop ? '<br>자동으로 내려받아 앱을 종료할 때 설치합니다.' : ''}`;
       if (info.notes) {
         notesBox.textContent = info.notes;
         notesBox.style.display = 'block';
       }
-      applyBtn.style.display = 'inline-flex';
+      if (info.asset) applyBtn.style.display = 'inline-flex';
     } else {
       box.innerHTML = `최신 버전을 사용 중입니다. (<strong>v${esc(info.version)}</strong>)`;
     }

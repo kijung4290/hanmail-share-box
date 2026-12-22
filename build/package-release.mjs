@@ -16,6 +16,7 @@ const INCLUDE_PATHS = [
   '자동시작_숨김.vbs',
   'install.ps1',
   'README.md',
+  'README.ko.md',
   '.gitignore',
   'lib',
   'public',

@@ -35,16 +35,21 @@ jobs:
       - run: npm test
       - run: npm run package:release
       - run: npm run build:win
+      - run: npm run build:win:en
       - name: GitHub Releases 게시
         shell: pwsh
         run: |
           $tag = $env:GITHUB_REF_NAME
           $version = $tag.Substring(1)
           $setup = "release/IljallabPostOffice-Setup-$version.exe"
+          $setupEn = "release/en/IljallabPostOffice-EN-Setup-$version.exe"
           $assets = @(
             $setup,
             "$setup.blockmap",
             "release/latest.yml",
+            $setupEn,
+            "$setupEn.blockmap",
+            "release/en/latest-en.yml",
             "release/hanmail-share-box-v$version.zip",
             "release/version.json"
           )
@@ -56,7 +61,7 @@ jobs:
           $exists = gh release view $tag --json isDraft --jq '.isDraft' 2>$null
           if ($LASTEXITCODE -eq 0 -and $exists -eq 'false') { return }
           if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --draft --verify-tag --title "일잘랩 공문우체국 $tag" --generate-notes
+            gh release create $tag --draft --verify-tag --title "일잘랩 공문우체국 · Iljallab Post Office $tag" --generate-notes
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
           gh release upload $tag @assets --clobber

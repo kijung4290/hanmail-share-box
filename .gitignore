@@ -4,4 +4,6 @@ data/
 *.log
 tmp/
 release/
+dist-en/
+소개영상/
 
