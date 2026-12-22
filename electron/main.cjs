@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Tray, clipboard, dialog, nativeImage, shell } = require('electron');
+const { app, BrowserWindow, Menu, Tray, clipboard, dialog, nativeImage, safeStorage, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
@@ -216,6 +216,14 @@ app.whenReady().then(async () => {
   process.env.HANMAIL_SHARE_PORT = String(PORT);
 
   try {
+    // server.mjs를 불러오는 순간 설정을 읽으므로 그 전에 암호화를 연결한다
+    if (safeStorage.isEncryptionAvailable()) {
+      const { setSecretCodec } = await import(pathToFileURL(path.join(APP_ROOT, 'lib', 'secret.mjs')).href);
+      setSecretCodec({
+        encrypt: text => safeStorage.encryptString(text).toString('base64'),
+        decrypt: data => safeStorage.decryptString(Buffer.from(data, 'base64')),
+      });
+    }
     const serverMod = await import(pathToFileURL(path.join(APP_ROOT, 'server.mjs')).href);
     serverHandle = await serverMod.startServer({ port: PORT, dataDir });
   } catch (err) {

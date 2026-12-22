@@ -1233,7 +1233,7 @@ scheduleAutoSync();
 async function autoConnectTailscaleOnStartup() {
   if (process.env.HANMAIL_DISABLE_AUTO_TAILSCALE === '1') return;
   const tsCfg = store.getConfig().tailscale || {};
-  const desired = tsCfg.autoMode || 'funnel';
+  const desired = tsCfg.autoMode || 'off';
   if (desired === 'off') return;
   const preferredPort = [8443, 10000].includes(Number(tsCfg.httpsPort)) ? Number(tsCfg.httpsPort) : 8443;
   try {

@@ -43,13 +43,13 @@ Sharing uses [Tailscale](https://tailscale.com). Install it, sign in, then choos
 | Tailnet only (Serve) | Devices in your Tailscale account |
 | Public (Funnel) | Anyone with the link |
 
-**If Tailscale is installed and signed in, the app turns on Funnel when it first starts.** Choose **Local only** if you don't want that. The admin screen stays blocked from outside in every mode.
+Sharing is off until you turn it on. After that, the app reconnects in the same mode each time it starts. The admin screen stays blocked from outside in every mode.
 
 Links work only while the PC is on, awake and running the app. Closing the window keeps the app in the system tray; right-click the tray icon and choose **Quit** to stop it.
 
 ## Your data
 
-Mail, attachments, settings and registers are stored in `%APPDATA%\IljallabPostOfficeEN\data`. Updates and reinstalls keep this folder. It includes your mail app password, so don't share it.
+Mail, attachments, settings and registers are stored in `%APPDATA%\IljallabPostOfficeEN\data`. Updates and reinstalls keep this folder. It contains private mail, so don't share it. Your mail app password is encrypted with your Windows account; if you move the folder to another PC, enter the password again.
 
 When a shared document contains personal information, set a password and a short expiry, and make the link view-only.
 
